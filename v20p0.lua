@@ -38,7 +38,7 @@ local C = {
 
 local MODE_TITLES = {
 	{ name = "Battle", color = C.battle },
-	{ name = "KILL DANGER", color = C.red },
+n	{ name = "KILL DANGER", color = C.red },
 }
 local currentMode = 1
 local running = false
@@ -120,7 +120,6 @@ RunService.Heartbeat:Connect(function()
 end)
 
 local function findTool()
-	-- prioridade: SledgeHammer > katanas > qualquer tool
 	local names = {"SledgeHammer", "Sledgehammer", "Sledge", "KatanaGroup", "Katana", "LightSword", "AzureSword"}
 	local char = player.Character
 	local function inBag(container)
@@ -151,7 +150,6 @@ local function equipOnce()
 	if not hum then return nil end
 	local already = char:FindFirstChildOfClass("Tool")
 	if already then return already end
-	-- so re-equipa se a tool sumiu da mao (sem spam: max 1x a cada 0.8s)
 	if tick() - lastEquipAttempt < 0.8 then return nil end
 	lastEquipAttempt = tick()
 	local tool = findTool()
@@ -257,4 +255,35 @@ local function startKill()
 						end
 						local name = currentKillTarget.Name
 						stuckSince[name] = stuckSince[name] or tick()
-						if tick sem completo
+						if tick() - stuckSince[name] > 4 and #targets > 1 then
+							for i, plr in ipairs(selectedTargets) do
+								if plr == currentKillTarget then
+									table.remove(selectedTargets, i)
+									table.insert(selectedTargets, plr)
+									break
+								end
+							end
+							stuckSince[name] = nil
+						end
+					end
+				end
+				task.wait(0.05)
+			end
+		end
+		killLoop = nil
+	end)
+end
+
+-- ========== LOADING rapido ==========
+do
+	local loadFrame = Instance.new("Frame")
+	loadFrame.Size = UDim2.fromScale(1, 1)
+	loadFrame.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
+	loadFrame.BorderSizePixel = 0
+	loadFrame.ZIndex = 200
+	loadFrame.Parent = gui
+	local card = Instance.new("Frame")
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.fromOffset(240, 110)
+	card.BackgroundColor3 = C.panel
