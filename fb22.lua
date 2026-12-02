@@ -1,7 +1,7 @@
 -- FixusBot v22
 local b="https://cdn.jsdelivr.net/gh/marcelobatizado-commits/VoidSky@main/"
 local t={}
-for i=0,2 do
+for i=0,3 do
 	local x=game:HttpGet(b.."fb22p"..i..".lua")
 	assert(x and #x>50,"falha parte "..i)
 	t[#t+1]=x
