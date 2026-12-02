@@ -1,11 +1,6 @@
--- FixusBot v20 | loadstring permanente
-local b = "https://raw.githubusercontent.com/marcelobatizado-commits/VoidSky/main/"
-local t = {}
-for i = 0, 2 do
-	local x = game:HttpGet(b .. "v20p" .. i .. ".lua")
-	assert(x and #x > 20, "falha parte " .. i)
-	t[#t + 1] = x
-end
-local fn, err = loadstring(table.concat(t))
-if not fn then error(err) end
-fn()
+-- FixusBot v20
+local b="https://raw.githubusercontent.com/marcelobatizado-commits/VoidSky/main/"
+local a=game:HttpGet(b.."v20a.lua")
+local d=game:HttpGet(b.."v20b.lua")
+assert(a and d and #a>50 and #d>50, "download fail")
+assert(loadstring(a..d))()
