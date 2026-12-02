@@ -1,208 +1,126 @@
--- FIXUS BOT v20 | sem equip spam | borda redonda | kill aura
+-- FIXUS BOT v20 | sem equip spam | borda redonda
 -- made by fickus
+local Players=game:GetService("Players")
+local TS=game:GetService("TweenService")
+local UIS=game:GetService("UserInputService")
+local RS=game:GetService("RunService")
+local SS=game:GetService("SoundService")
+local VU=game:GetService("VirtualUser")
+local plr=Players.LocalPlayer
+local pg=plr:WaitForChild("PlayerGui")
+local cam=workspace.CurrentCamera
 
-local Players = game:GetService("Players")
-local TweenService = game:GetService("TweenService")
-local UIS = game:GetService("UserInputService")
-local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
-local VirtualUser = game:GetService("VirtualUser")
-local player = Players.LocalPlayer
-local pg = player:WaitForChild("PlayerGui")
-local cam = workspace.CurrentCamera
+pcall(function() local o=pg:FindFirstChild("FixusBot") if o then o:Destroy() end end)
 
-pcall(function()
-	local o = pg:FindFirstChild("FixusBot")
-	if o then o:Destroy() end
-end)
+local gui=Instance.new("ScreenGui")
+gui.Name="FixusBot" gui.ResetOnSpawn=false gui.IgnoreGuiInset=true
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling gui.Parent=pg
 
-local gui = Instance.new("ScreenGui")
-gui.Name = "FixusBot"
-gui.ResetOnSpawn = false
-gui.IgnoreGuiInset = true
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-gui.Parent = pg
-
-local C = {
-	panel = Color3.fromRGB(14, 10, 22),
-	panel2 = Color3.fromRGB(20, 14, 32),
-	purple = Color3.fromRGB(160, 70, 255),
-	purple2 = Color3.fromRGB(120, 40, 220),
-	neon = Color3.fromRGB(200, 120, 255),
-	white = Color3.fromRGB(240, 235, 255),
-	muted = Color3.fromRGB(140, 120, 170),
-	red = Color3.fromRGB(220, 40, 55),
-	green = Color3.fromRGB(40, 190, 90),
-	battle = Color3.fromRGB(170, 60, 255),
+local C={
+	panel=Color3.fromRGB(14,10,22),panel2=Color3.fromRGB(20,14,32),
+	purple=Color3.fromRGB(160,70,255),purple2=Color3.fromRGB(120,40,220),
+	neon=Color3.fromRGB(200,120,255),white=Color3.fromRGB(240,235,255),
+	muted=Color3.fromRGB(140,120,170),red=Color3.fromRGB(220,40,55),
+	green=Color3.fromRGB(40,190,90),battle=Color3.fromRGB(170,60,255),
 }
+local modes={{name="Battle",color=C.battle},{name="KILL DANGER",color=C.red}}
+local modeIdx,running,targets,killLoop=1,false,{},nil
+local RANGE={150,99999999}
+local range=RANGE[1]
+local expanded,stats={}, {ws=120,jp=100}
+local curTarget,nextTarget=nil,nil
+local lastEquip=0
 
-local MODE_TITLES = {
-	{ name = "Battle", color = C.battle },
-n	{ name = "KILL DANGER", color = C.red },
-}
-local currentMode = 1
-local running = false
-local selectedTargets = {}
-local killLoop = nil
-local AURA_RANGE_BATTLE = 150
-local AURA_RANGE_DANGER = 99999999
-local AURA_RANGE = AURA_RANGE_BATTLE
-local expandedHitboxes = {}
-local STATS = { WalkSpeed = 120, JumpPower = 100 }
-local currentKillTarget, nextKillTarget = nil, nil
-
-local function play(id, vol)
+local function play(id,v)
 	pcall(function()
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxassetid://" .. tostring(id)
-		s.Volume = vol or 0.3
-		s.Parent = SoundService
-		s:Play()
-		s.Ended:Connect(function() s:Destroy() end)
-		task.delay(2.5, function() if s and s.Parent then s:Destroy() end end)
+		local s=Instance.new("Sound") s.SoundId="rbxassetid://"..id s.Volume=v or .3
+		s.Parent=SS s:Play() s.Ended:Connect(function() s:Destroy() end)
+		task.delay(2.5,function() if s and s.Parent then s:Destroy() end end)
 	end)
 end
-
-local function corner(o, r)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, r or 14)
-	c.Parent = o
+local function corner(o,r) local c=Instance.new("UICorner") c.CornerRadius=UDim.new(0,r or 14) c.Parent=o end
+local function stroke(o,col,th,tr)
+	local s=Instance.new("UIStroke") s.Color=col or C.purple s.Thickness=th or 1.5
+	s.Transparency=tr or .2 s.Parent=o return s
 end
-
-local function stroke(o, col, th, tr)
-	local s = Instance.new("UIStroke")
-	s.Color = col or C.purple
-	s.Thickness = th or 1.5
-	s.Transparency = tr or 0.2
-	s.Parent = o
-	return s
-end
-
-local savedCamType = nil
+local savedCam=nil
 local function lockCam(on)
-	if on then
-		if not savedCamType then
-			savedCamType = cam.CameraType
-			cam.CameraType = Enum.CameraType.Scriptable
-		end
-	else
-		if savedCamType then
-			cam.CameraType = savedCamType
-			savedCamType = nil
-		end
-	end
+	if on then if not savedCam then savedCam=cam.CameraType cam.CameraType=Enum.CameraType.Scriptable end
+	else if savedCam then cam.CameraType=savedCam savedCam=nil end end
 end
 
--- anti AFK sempre
-pcall(function()
-	player.Idled:Connect(function()
-		pcall(function()
-			VirtualUser:CaptureController()
-			VirtualUser:ClickButton2(Vector2.new())
-		end)
-	end)
-end)
-
--- anti void simples
-pcall(function() workspace.FallenPartsDestroyHeight = -math.huge end)
-RunService.Heartbeat:Connect(function()
+pcall(function() plr.Idled:Connect(function() pcall(function() VU:CaptureController() VU:ClickButton2(Vector2.new()) end) end) end)
+pcall(function() workspace.FallenPartsDestroyHeight=-math.huge end)
+RS.Heartbeat:Connect(function()
 	if not running then return end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if root and hum and root.Position.Y < -50 then
+	local ch=plr.Character local root=ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+	if root and hum and root.Position.Y<-50 then
 		pcall(function()
-			root.CFrame = CFrame.new(root.Position.X, 10, root.Position.Z)
-			root.AssemblyLinearVelocity = Vector3.zero
-			hum.Health = math.max(hum.Health, hum.MaxHealth * 0.5)
+			root.CFrame=CFrame.new(root.Position.X,10,root.Position.Z)
+			root.AssemblyLinearVelocity=Vector3.zero
+			hum.Health=math.max(hum.Health,hum.MaxHealth*.5)
 		end)
 	end
 end)
 
 local function findTool()
-	local names = {"SledgeHammer", "Sledgehammer", "Sledge", "KatanaGroup", "Katana", "LightSword", "AzureSword"}
-	local char = player.Character
-	local function inBag(container)
-		if not container then return nil end
-		for _, n in ipairs(names) do
-			local t = container:FindFirstChild(n)
-			if t and t:IsA("Tool") then return t end
-		end
-		return nil
+	local names={"SledgeHammer","Sledgehammer","Sledge","KatanaGroup","Katana","LightSword","AzureSword"}
+	local ch=plr.Character
+	local function bag(c)
+		if not c then return end
+		for _,n in ipairs(names) do local t=c:FindFirstChild(n) if t and t:IsA("Tool") then return t end end
 	end
-	local t = inBag(char) or inBag(player.Backpack)
+	local t=bag(ch) or bag(plr.Backpack)
 	if t then return t end
-	if char then
-		local eq = char:FindFirstChildOfClass("Tool")
-		if eq then return eq end
-	end
-	for _, x in ipairs(player.Backpack:GetChildren()) do
-		if x:IsA("Tool") then return x end
-	end
-	return nil
+	if ch then local e=ch:FindFirstChildOfClass("Tool") if e then return e end end
+	for _,x in ipairs(plr.Backpack:GetChildren()) do if x:IsA("Tool") then return x end end
 end
 
-local lastEquipAttempt = 0
 local function equipOnce()
-	local char = player.Character
-	if not char then return nil end
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if not hum then return nil end
-	local already = char:FindFirstChildOfClass("Tool")
-	if already then return already end
-	if tick() - lastEquipAttempt < 0.8 then return nil end
-	lastEquipAttempt = tick()
-	local tool = findTool()
-	if tool then
-		pcall(function() hum:EquipTool(tool) end)
-		return tool
-	end
-	return nil
+	local ch=plr.Character if not ch then return end
+	local hum=ch:FindFirstChildOfClass("Humanoid") if not hum then return end
+	local already=ch:FindFirstChildOfClass("Tool") if already then return already end
+	if tick()-lastEquip<.8 then return end
+	lastEquip=tick()
+	local tool=findTool()
+	if tool then pcall(function() hum:EquipTool(tool) end) return tool end
 end
 
 local function expandHandle(tool)
 	if not tool then return end
-	local handle = tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
-	if not handle then return end
-	if not expandedHitboxes[handle] then
-		expandedHitboxes[handle] = handle.Size
-	end
-	local r = (currentMode == 2) and 2000 or 150
-	handle.Size = Vector3.new(r, r, r)
-	handle.Transparency = 0.9
-	handle.CanCollide = false
-	pcall(function() handle.Massless = true end)
+	local h=tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+	if not h then return end
+	if not expanded[h] then expanded[h]=h.Size end
+	local r=(modeIdx==2) and 2000 or 150
+	h.Size=Vector3.new(r,r,r) h.Transparency=.9 h.CanCollide=false
+	pcall(function() h.Massless=true end)
 end
 
-local function attack(tool, tChar, tRoot)
+local function attack(tool,tChar,tRoot)
 	if not tool or not tChar or not tRoot then return end
-	local handle = tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
-	if handle and firetouchinterest then
+	local h=tool:FindFirstChild("Handle") or tool:FindFirstChildWhichIsA("BasePart")
+	if h and firetouchinterest then
 		pcall(function()
-			firetouchinterest(handle, tRoot, 0)
-			firetouchinterest(handle, tRoot, 1)
-			for _, p in ipairs(tChar:GetChildren()) do
-				if p:IsA("BasePart") then
-					firetouchinterest(handle, p, 0)
-					firetouchinterest(handle, p, 1)
-				end
+			firetouchinterest(h,tRoot,0) firetouchinterest(h,tRoot,1)
+			for _,p in ipairs(tChar:GetChildren()) do
+				if p:IsA("BasePart") then firetouchinterest(h,p,0) firetouchinterest(h,p,1) end
 			end
 		end)
 	end
 	pcall(function() tool:Activate() end)
 end
 
-local function getValidTargets()
-	local list = {}
-	for _, plr in ipairs(selectedTargets) do
-		if plr and plr.Parent and plr ~= player then
-			local char = plr.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local root = char and char:FindFirstChild("HumanoidRootPart")
-			if hum and root and hum.Health > 0
-				and hum:GetState() ~= Enum.HumanoidStateType.Dead
-				and not char:FindFirstChildOfClass("ForceField") then
-				table.insert(list, plr)
+local function validTargets()
+	local list={}
+	for _,p in ipairs(targets) do
+		if p and p.Parent and p~=plr then
+			local ch=p.Character
+			local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+			local root=ch and ch:FindFirstChild("HumanoidRootPart")
+			if hum and root and hum.Health>0 and hum:GetState()~=Enum.HumanoidStateType.Dead
+				and not ch:FindFirstChildOfClass("ForceField") then
+				list[#list+1]=p
 			end
 		end
 	end
@@ -210,80 +128,59 @@ local function getValidTargets()
 end
 
 local function stopKill()
-	if killLoop then
-		task.cancel(killLoop)
-		killLoop = nil
-	end
-	currentKillTarget = nil
-	nextKillTarget = nil
+	if killLoop then task.cancel(killLoop) killLoop=nil end
+	curTarget,nextTarget=nil,nil
 end
 
 local function startKill()
 	stopKill()
-	killLoop = task.spawn(function()
-		local stuckSince = {}
+	killLoop=task.spawn(function()
+		local stuck={}
 		while running do
-			local targets = getValidTargets()
-			if #targets == 0 then
-				currentKillTarget = nil
-				nextKillTarget = nil
-				task.wait(0.2)
+			local list=validTargets()
+			if #list==0 then curTarget,nextTarget=nil,nil task.wait(.2)
 			else
-				local myChar = player.Character
-				local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-				local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-				if myRoot and myHum then
-					currentKillTarget = targets[1]
-					nextKillTarget = targets[2]
-					local tChar = currentKillTarget.Character
-					local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
-					local tHum = tChar and tChar:FindFirstChildOfClass("Humanoid")
-					if tRoot and tHum and tHum.Health > 0 then
-						local dist = (tRoot.Position - myRoot.Position).Magnitude
-						local tool = equipOnce()
+				local ch=plr.Character
+				local root=ch and ch:FindFirstChild("HumanoidRootPart")
+				local hum=ch and ch:FindFirstChildOfClass("Humanoid")
+				if root and hum then
+					curTarget,nextTarget=list[1],list[2]
+					local tc=curTarget.Character
+					local tr=tc and tc:FindFirstChild("HumanoidRootPart")
+					local th=tc and tc:FindFirstChildOfClass("Humanoid")
+					if tr and th and th.Health>0 then
+						local dist=(tr.Position-root.Position).Magnitude
+						local tool=equipOnce()
 						expandHandle(tool)
-						myHum.WalkSpeed = (dist > 8) and STATS.WalkSpeed or 45
-						myHum.JumpPower = STATS.JumpPower
-						if dist > 5 then
-							myHum:MoveTo(tRoot.Position)
-						end
+						hum.WalkSpeed=(dist>8) and stats.ws or 45
+						hum.JumpPower=stats.jp
+						if dist>5 then hum:MoveTo(tr.Position) end
 						pcall(function()
-							myRoot.CFrame = CFrame.new(myRoot.Position, Vector3.new(tRoot.Position.X, myRoot.Position.Y, tRoot.Position.Z))
+							root.CFrame=CFrame.new(root.Position,Vector3.new(tr.Position.X,root.Position.Y,tr.Position.Z))
 						end)
-						if dist <= AURA_RANGE then
-							attack(tool, tChar, tRoot)
-						end
-						local name = currentKillTarget.Name
-						stuckSince[name] = stuckSince[name] or tick()
-						if tick() - stuckSince[name] > 4 and #targets > 1 then
-							for i, plr in ipairs(selectedTargets) do
-								if plr == currentKillTarget then
-									table.remove(selectedTargets, i)
-									table.insert(selectedTargets, plr)
-									break
-								end
+						if dist<=range then attack(tool,tc,tr) end
+						local n=curTarget.Name
+						stuck[n]=stuck[n] or tick()
+						if tick()-stuck[n]>4 and #list>1 then
+							for i,p in ipairs(targets) do
+								if p==curTarget then table.remove(targets,i) table.insert(targets,p) break end
 							end
-							stuckSince[name] = nil
+							stuck[n]=nil
 						end
 					end
 				end
-				task.wait(0.05)
+				task.wait(.05)
 			end
 		end
-		killLoop = nil
+		killLoop=nil
 	end)
 end
 
--- ========== LOADING rapido ==========
+-- loading rapido
 do
-	local loadFrame = Instance.new("Frame")
-	loadFrame.Size = UDim2.fromScale(1, 1)
-	loadFrame.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
-	loadFrame.BorderSizePixel = 0
-	loadFrame.ZIndex = 200
-	loadFrame.Parent = gui
-	local card = Instance.new("Frame")
-	card.AnchorPoint = Vector2.new(0.5, 0.5)
-	card.Position = UDim2.fromScale(0.5, 0.5)
-	card.Size = UDim2.fromOffset(240, 110)
-	card.BackgroundColor3 = C.panel
+	local lf=Instance.new("Frame") lf.Size=UDim2.fromScale(1,1) lf.BackgroundColor3=Color3.fromRGB(8,6,14)
+	lf.BorderSizePixel=0 lf.ZIndex=200 lf.Parent=gui
+	local card=Instance.new("Frame") card.AnchorPoint=Vector2.new(.5,.5) card.Position=UDim2.fromScale(.5,.5)
+	card.Size=UDim2.fromOffset(240,100) card.BackgroundColor3=C.panel card.BorderSizePixel=0 card.ZIndex=201 card.Parent=lf
+	corner(card,20) stroke(card,C.neon,2,.15)
+	local tl=Instance.new("TextLabel") tl.Size=UDim2.new(1,-16,0,36) tl.Position=UDim2.fromOffset(8,14)
