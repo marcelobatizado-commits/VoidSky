@@ -1,12 +1,17 @@
--- FixusBot v19 | sem equip spam | borda redonda
-local base = "https://raw.githubusercontent.com/marcelobatizado-commits/VoidSky/main/"
-local n = 5
-local parts = {}
-for i = 0, n-1 do
-	local body = game:HttpGet(base .. "fp" .. i .. ".lua")
-	if not body or #body < 10 then error("falha parte " .. i) end
-	parts[#parts+1] = body
+-- FIXUS BOT v19 | sem equip spam | borda redonda | kill aura
+-- made by fickus
+-- Se as partes v19p0-2 existirem, carrega; senao avisa
+local b = "https://raw.githubusercontent.com/marcelobatizado-commits/VoidSky/main/"
+local ok, err = pcall(function()
+	local t = {}
+	for i = 0, 2 do
+		local x = game:HttpGet(b .. "v19p" .. i .. ".lua")
+		if not x or #x < 20 then error("parte " .. i) end
+		t[#t + 1] = x
+	end
+	assert(loadstring(table.concat(t)))()
+end)
+if not ok then
+	warn("[FIXUS] falha load partes: " .. tostring(err))
+	warn("[FIXUS] baixe o arquivo fixusBot.lua e cole no Delta")
 end
-local fn, err = loadstring(table.concat(parts))
-if not fn then error(err) end
-fn()
