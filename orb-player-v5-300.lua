@@ -1,11 +1,11 @@
 --[[ Orb Player Only v5-300 | made by fickus
-  - 300 orbs, 3s stick, fast release
+  - 300 orbs | noclip | anti-ground
   - far chase (animation preserved)
   - auto VirtualInput click on release
   - auto re-equip on death / respawn
-  - anti-ground + light sweep (no freeze)
+  - anti-ground + noclip (void ok)
   - real chase: network owner + velocity + CFrame
-  - size 0.85 fixed, CanCollide true
+  - size 0.85 fixed, CanCollide false (noclip)
 ]]
 
 local Players = game:GetService("Players")
@@ -22,7 +22,7 @@ if not player then
 end
 
 local COUNT = 300
-local DELAY = 0.005
+local DELAY = 0.004
 local BATCH = 30
 local SIZE = Vector3.new(0.85, 0.85, 0.85)
 local STICK_TIME = 3.0
@@ -113,7 +113,7 @@ end
 local function claimOrb(obj)
 	pcall(function()
 		obj.Size = SIZE
-		obj.CanCollide = true
+		obj.CanCollide = false
 		obj.Massless = true
 		obj.Anchored = false
 	end)
@@ -131,9 +131,9 @@ local function claimOrb(obj)
 			if t then
 				local dir = (t.Position - obj.Position)
 				if dir.Magnitude > 0.01 then
-					obj.AssemblyLinearVelocity = dir.Unit * 160 + Vector3.new(0, 40, 0)
+					obj.AssemblyLinearVelocity = dir.Unit * 220 + Vector3.new(0, 55, 0)
 				else
-					obj.AssemblyLinearVelocity = Vector3.new(0, 40, 0)
+					obj.AssemblyLinearVelocity = Vector3.new(0, 55, 0)
 				end
 			end
 		end
@@ -181,36 +181,21 @@ end
 
 local function autoRelease(tool)
 	if not tool then return end
-	pcall(function() tool:Activate() end)
-	autoClick()
-	task.wait(0.07)
-	pcall(function() tool:Activate() end)
-	autoClick()
-end
-
-local function sweepOrbs()
-	local function try(obj)
-		if not obj or not obj:IsA("BasePart") then return end
-		if obj.Shape ~= Enum.PartType.Ball then return end
-		local col = obj.Color
-		if col.R >= 0.25 or col.G >= 0.25 or col.B >= 0.25 then return end
-		for _, o in ipairs(orbes) do
-			if o == obj then
-				claimOrb(obj)
-				return
-			end
-		end
-		claimOrb(obj)
-		table.insert(orbes, obj)
+	for _ = 1, 3 do
+		pcall(function()
+			tool:Activate()
+		end)
+		autoClick()
+		task.wait(0.04)
 	end
-	for _, child in ipairs(workspace:GetChildren()) do
-		try(child)
-		if child:IsA("Model") or child:IsA("Folder") then
-			for _, g in ipairs(child:GetChildren()) do
-				try(g)
-			end
-		end
-	end
+	pcall(function()
+		tool:Deactivate()
+	end)
+	task.wait(0.03)
+	pcall(function()
+		tool:Activate()
+	end)
+	autoClick()
 end
 
 local function startStick(target)
@@ -228,7 +213,7 @@ local function startStick(target)
 				pcall(function() o:SetNetworkOwner(player) end)
 				pcall(function()
 					o.Anchored = false
-					o.CanCollide = true
+					o.CanCollide = false
 					o.Massless = true
 					local op = o.Position
 					local delta = pos - op
@@ -238,11 +223,13 @@ local function startStick(target)
 					local oz = (math.random() - 0.5) * 0.6
 					local goal = pos + Vector3.new(ox, 0.15 + oy, oz)
 					local vel = o.AssemblyLinearVelocity
-					if op.Y < pos.Y - 1.5 or (vel and vel.Y < -8) then
-						o.CFrame = CFrame.new(op:Lerp(goal, 0.55))
+					if op.Y < pos.Y - 0.8 or (vel and vel.Y < -4) or op.Y < 2 then
+						o.CFrame = CFrame.new(op:Lerp(goal, 0.65))
 						local upDir = (goal - op)
 						if upDir.Magnitude > 0.01 then
-							o.AssemblyLinearVelocity = upDir.Unit * math.clamp(dist * 3.5, 250, 2500) + Vector3.new(0, 30, 0)
+							o.AssemblyLinearVelocity = upDir.Unit * math.clamp(dist * 4.2, 300, 2800) + Vector3.new(0, 45, 0)
+						else
+							o.AssemblyLinearVelocity = Vector3.new(0, 80, 0)
 						end
 					elseif dist > 200 then
 						local pull = pos + (op - pos).Unit * 40
@@ -250,7 +237,7 @@ local function startStick(target)
 						local dir = (goal - op)
 						if dir.Magnitude > 0.01 then
 							o.AssemblyLinearVelocity = dir.Unit * math.min(dist * 4, 2800) + tVel
-					end
+						end
 					elseif dist > 8 then
 						local lead = tVel * math.clamp(dist / CHASE_SPEED, 0, 0.35)
 						local dir = (goal + lead - op)
@@ -372,7 +359,7 @@ local credit = Instance.new("TextLabel")
 credit.Size = UDim2.new(1, 0, 0, 16)
 credit.Position = UDim2.new(0, 0, 1, -20)
 credit.BackgroundTransparency = 1
-credit.Text = "made by fickus | 300 | 3s stick"
+credit.Text = "made by fickus | 300 | noclip"
 credit.TextColor3 = Color3.fromRGB(90, 90, 110)
 credit.Font = Enum.Font.Gotham
 credit.TextSize = 11
@@ -531,11 +518,11 @@ local function oneWave(target)
 
 	if not loopAtivo then return false end
 
-	status.Text = "Releasing..."
+	status.Text = "Releasing (auto-click)..."
 	status.TextColor3 = Color3.fromRGB(255, 200, 60)
+	task.wait(0.05)
 	autoRelease(tool)
-	task.wait(0.1)
-	sweepOrbs()
+	task.wait(0.2)
 
 	if not loopAtivo then return false end
 
@@ -543,13 +530,8 @@ local function oneWave(target)
 	status.TextColor3 = Color3.fromRGB(200, 120, 255)
 
 	local t0 = os.clock()
-	local lastSweep = 0
 	while loopAtivo and (os.clock() - t0) < STICK_TIME do
-		if os.clock() - lastSweep > 0.9 then
-			sweepOrbs()
-			lastSweep = os.clock()
-		end
-		task.wait(0.08)
+		task.wait(0.1)
 	end
 
 	stopStick()
@@ -703,4 +685,4 @@ UserInputService.InputChanged:Connect(function(input)
 	end
 end)
 
-print("[Orb Player Only v5-300] loaded | 300 orbs | 3s stick | fast release")
+print("[Orb Player Only v5-300] loaded | 300 orbs | noclip | anti-ground")
